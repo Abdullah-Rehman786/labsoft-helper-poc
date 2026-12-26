@@ -14,7 +14,7 @@ The first product release will run predefined tutorials. A later release may let
 
 ### Keep the first build small
 
-- Create one standalone VB.NET WinForms project named `Labsoft.Helper.Poc`. In an existing repository, put it under `samples/` and leave production projects, dependencies, and solution files untouched.
+- This repository is dedicated to the proof of concept. Keep `Labsoft.Helper.Poc.sln` at the root and its single standalone VB.NET WinForms project in `Labsoft.Helper.Poc/`. Leave production Labsoft untouched.
 - Target **.NET Framework 4.8** exactly. In a classic `.vbproj`, use `<TargetFrameworkVersion>v4.8</TargetFrameworkVersion>`. For an SDK-style project, use `<TargetFramework>net48</TargetFramework>`. Use only APIs available on this target.
 - Check for MSBuild, the Visual Basic build tools, and .NET Framework 4.8 reference assemblies on Windows. If the reference assemblies are missing, document the .NET Framework 4.8 Developer Pack prerequisite and keep the target unchanged.
 - Use built-in WinForms and drawing APIs. Use fictional data in memory. No database, network services, external artwork, microphone, or additional packages.
