@@ -29,7 +29,6 @@ Partial Class RegistrationForm
         Me.firstName = New TextBox()
         Me.saveButton = New Button()
         Me.status = New Label()
-        Me.guide = New GuideView()
         Me.header.SuspendLayout()
         Me.SuspendLayout()
         '
@@ -163,15 +162,6 @@ Partial Class RegistrationForm
         Me.status.Text = "Select Start tutorial for guidance, or New Patient to practice on your own."
         Me.status.TextAlign = ContentAlignment.MiddleLeft
         '
-        'guide
-        '
-        Me.guide.Anchor = AnchorStyles.Top Or AnchorStyles.Bottom Or AnchorStyles.Left
-        Me.guide.Location = New Point(375, 156)
-        Me.guide.Name = "guide"
-        Me.guide.Size = New Size(437, 272)
-        Me.guide.TabStop = False
-        Me.guide.Visible = False
-        '
         'RegistrationForm
         '
         Me.BackColor = Color.White
@@ -184,7 +174,6 @@ Partial Class RegistrationForm
         Me.Controls.Add(Me.firstName)
         Me.Controls.Add(Me.saveButton)
         Me.Controls.Add(Me.status)
-        Me.Controls.Add(Me.guide)
         Me.DoubleBuffered = True
         Me.Font = New Font("Segoe UI", 10.5F)
         Me.ForeColor = Color.FromArgb(23, 45, 68)
@@ -207,5 +196,4 @@ Partial Class RegistrationForm
     Friend WithEvents firstName As TextBox
     Friend WithEvents saveButton As Button
     Friend WithEvents status As Label
-    Friend WithEvents guide As GuideView
 End Class

@@ -1,6 +1,6 @@
 # Labsoft Helper — Phase 0
 
-A standalone VB.NET Windows Forms demo targeting **.NET Framework 4.8**. Select **Start tutorial**, then **New Patient**, type `John`, press **Tab**, and select **Save**. Use fictional names only. Saving is simulated; nothing is stored.
+A standalone VB.NET Windows Forms demo with a **WPF tutorial overlay**, targeting **.NET Framework 4.8**. Select **Start tutorial**, then **New Patient**, type `John`, press **Tab**, and select **Save**. Use fictional names only. Saving is simulated; nothing is stored.
 
 ## Prerequisites
 
@@ -30,15 +30,26 @@ No NuGet packages, external assets, or services are required.
 - `RegistrationForm.vb` — form events, draft validation, simulated save, and tutorial session management. A dictionary maps `Patient.New`, `Patient.FirstName`, and `Patient.Save` to live controls.
 - `RegistrationForm.Designer.vb` — control declarations, styling, and layout for the WinForms designer.
 - `TutorialRunner.vb` — three in-memory instructions and the outcomes that advance or rewind them. Only `PatientSavedSuccessfully` completes the final step.
-- `GuideView.vb` — a non-focusable drawing surface beside the controls. A WinForms timer repaints the pointer and message over approximately 250 ms using elapsed time and live control bounds.
+- `GuideView.xaml` — a transparent WPF window containing the target outline, arrow, progress, and instruction.
+- `GuideView.xaml.vb` — native window ownership, click-through behavior, placement, and the 250 ms WPF animation.
 
-## Verification performed
+## How the overlay works
 
-On Windows, the solution built in Debug with Visual Studio 2022 MSBuild and in Release with the .NET SDK. The Release build reported zero warnings and errors. After the designer split, 11 form checks passed, including alignment at three window sizes, focus, validation, save, restart, and cancellation.
+WinForms owns the message loop, input, validation, and tutorial controls. Starting a tutorial creates one WPF window owned by the registration form. The overlay does not activate, take clicks, or use global always-on-top behavior. **End tutorial** stays on the WinForms form. Ending or completing a run hides the overlay; restarting reuses it, and closing the host destroys it.
 
-Before the designer split, a temporary PowerShell harness passed 31 assertions using WinForms events, control methods, and keyboard processing. Checks covered input focus, cursor position, intermediate and final pointer positions, blank and cleared names, Tab and Enter, direct Save, single completion, restart, cancellation, unguided use, move/resize, minimize/restore, and disposal during animation. The step 2 rendering was also inspected.
+The overlay covers the host's client area. The window position is converted from screen pixels to WPF device-independent units. A `Viewbox` keeps the drawing coordinates aligned with the WinForms controls. The outline moves to the new target immediately; the arrow and callout slide from their current position. The tutorial runner still advances only on registration outcomes.
 
-These were programmatic checks, not a hands-on walkthrough. A separate Windows UI Automation client reported the buttons as panes without the Invoke pattern, so the external automation walkthrough was not verified.
+## Verification
+
+After a Release build, run the smoke test from the repository root on an interactive Windows desktop. Keep the test window unobstructed and the mouse still during the run.
+
+```powershell
+powershell.exe -NoProfile -STA -File .\tests\OverlaySmoke.ps1
+```
+
+Add `-Capture` to save desktop captures of the form's client area to `%TEMP%\Labsoft-overlay-*.png`. The test briefly brings its own form forward, then restores normal window stacking before checking native hit tests. It uses the compiled form, WinForms control events, and keyboard processing, not physical mouse clicks.
+
+Verified on Windows at 96 DPI: Debug built with Visual Studio 2022 MSBuild and Release with the .NET SDK. The smoke test passed for ownership, click-through, input focus, motion, alignment, validation, completion, cancellation, restart, move/resize, maximize, minimize/restore, and close. Desktop captures of all three steps, a minimum-size window, and a validation error were visually checked against the original layout.
 
 ## Manual testing checklist
 
@@ -50,13 +61,14 @@ These were programmatic checks, not a hands-on walkthrough. A separate Windows U
 - [ ] Select Save. The guide disappears and “Tutorial complete. No record was stored.” appears once. Start again and complete a fresh run using Tab.
 - [ ] End the tutorial during motion and again while editing. The guide disappears immediately without saving. Continue editing and save without guidance.
 - [ ] Move, resize, minimize, restore, and close the window during a run. Check alignment and clipping, and confirm no guide remains on the desktop.
+- [ ] Click through the visible callout and outline. Switch to another application and back. The guide should never take focus, float over other applications, or appear as a separate taskbar entry.
 
 ## Known limitations
 
-One form, one in-memory draft, and one fixed walkthrough. The guide uses reserved space, not a separate overlay; overlay activation, click-through behavior, and stacking over other windows are untested. Mixed-DPI displays, multiple monitors, and assistive technology have not been validated. This demo does not connect to Labsoft or persist data.
+One form, one in-memory draft, and one fixed walkthrough. Placement assumes the targets are direct children of the form with room on the right for the callout. Nested or scrolling controls, modal dialogs, mixed-DPI displays, multiple monitors, and assistive technology have not been validated. This demo does not connect to Labsoft or persist data.
 
 ## Recommended improvements before Phase 1
 
 - Observe a hands-on run with a user. Check instruction clarity, perceived motion, keyboard navigation, and accessibility at different display scales.
 - Confirm the real workflow and identify reliable draft, validation, and successful-save signals with the Labsoft team.
-- Decide whether the host can reserve space for guidance or needs an overlay. Define focus, positioning, and cancellation checks for that choice.
+- Test overlay positioning near screen edges, on nested controls, and across form and dialog transitions before integrating with Labsoft.

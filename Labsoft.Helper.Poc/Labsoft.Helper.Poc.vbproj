@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <RootNamespace>Labsoft.Helper.Poc</RootNamespace>
     <StartupObject>Labsoft.Helper.Poc.Program</StartupObject>
     <MyType>Empty</MyType>
@@ -10,6 +11,8 @@
     <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The net48 XAML compiler needs this in the VB project's reference list. -->
+    <Reference Include="mscorlib" />
     <Compile Update="RegistrationForm.vb">
       <SubType>Form</SubType>
     </Compile>

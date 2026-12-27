@@ -4,6 +4,7 @@ Imports System.Windows.Forms
 Public Class RegistrationForm
     Private ReadOnly tutorial As New TutorialRunner()
     Private ReadOnly targets As Dictionary(Of String, Control)
+    Private guide As GuideView
 
     ' Only one draft can be open. Its value lives in the text box until reset.
     Private draftOpen As Boolean
@@ -24,13 +25,22 @@ Public Class RegistrationForm
 
     Protected Overrides Sub OnLayout(e As LayoutEventArgs)
         MyBase.OnLayout(e)
-        If guide Is Nothing Then Return
+        If status Is Nothing Then Return
 
-        ' The targets share a right edge. The guide owns only the space beside them.
+        ' Keep the controls aligned and leave room for the overlay's callout.
         newButton.Width = CInt(status.Width * 0.44)
         firstName.Width = newButton.Width
         saveButton.Width = newButton.Width
-        guide.SetBounds(newButton.Right, guide.Top, status.Right - newButton.Right, status.Top - guide.Top)
+        guide?.Reposition()
+    End Sub
+
+    Private Sub HostBoundsChanged(sender As Object, e As EventArgs) Handles Me.LocationChanged, Me.Resize, Me.VisibleChanged, Me.DpiChanged
+        guide?.Reposition()
+    End Sub
+
+    Private Sub CloseGuide(sender As Object, e As EventArgs) Handles Me.FormClosed, Me.Disposed
+        guide?.Close()
+        guide = Nothing
     End Sub
 
     Private Sub SetDraftOpen(isOpen As Boolean)
@@ -107,12 +117,13 @@ Public Class RegistrationForm
     End Sub
 
     Private Sub ShowInstruction(target As String, instruction As String, number As Integer, total As Integer)
+        If guide Is Nothing Then guide = New GuideView(Me)
         guide.ShowStep(targets(target), instruction, number, total)
     End Sub
 
     Private Sub StopGuidance()
         RemoveHandler RegistrationChanged, AddressOf tutorial.Observe
-        guide.Dismiss()
+        guide?.Dismiss()
         endButton.Enabled = False
     End Sub
 
