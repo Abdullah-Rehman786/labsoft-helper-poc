@@ -16,7 +16,13 @@ public static class OverlayProbe {
 
 [Windows.Forms.Application]::EnableVisualStyles()
 $exe = Resolve-Path "$PSScriptRoot\..\Labsoft.Helper.Poc\bin\Release\net48\Labsoft.Helper.Poc.exe"
-$form = [Reflection.Assembly]::LoadFrom($exe).CreateInstance('Labsoft.Helper.Poc.RegistrationForm')
+$app = [Reflection.Assembly]::LoadFrom($exe)
+$form = $app.CreateInstance('Labsoft.Helper.Poc.RegistrationForm')
+$attach = $app.GetType('Labsoft.Helper.Poc.Program').GetMethod('AttachTutorial', [Reflection.BindingFlags]'Static,NonPublic')
+$coordinator = $attach.Invoke($null, @($form))
+$private = [Reflection.BindingFlags]'Instance,NonPublic'
+$guideField = $coordinator.GetType().GetField('guide', $private)
+$lookup = $coordinator.GetType().GetProperty('lookup', $private).GetValue($coordinator)
 $start = $form.Controls['header'].Controls['startButton']
 $end = $form.Controls['header'].Controls['endButton']
 $new = $form.Controls['newButton']
@@ -87,14 +93,24 @@ try {
     $form.Show()
     ExposeTestForm
     Check (!$box.Enabled -and !$save.Enabled -and !$end.Enabled) 'Registration starts idle'
+    Check ($lookup.Locate('Unknown').UnavailableReason -eq 'Missing') 'Unknown ID returns an unavailable snapshot'
+    Check ($lookup.Locate('Patient.FirstName').UnavailableReason -eq 'Disabled') 'Lookup reports disabled fields'
     $cursor = [Windows.Forms.Cursor]::Position
     Click $start
-    $guide = $form.GetType().GetField('guide', [Reflection.BindingFlags]'Instance,NonPublic').GetValue($form)
+    $guide = $guideField.GetValue($coordinator)
     $hwnd = [Windows.Interop.WindowInteropHelper]::new($guide).Handle
     $card = $guide.FindName('Callout')
     Click $start
     Check ([OverlayProbe]::GetWindow($hwnd, 4) -eq $form.Handle -and !$guide.Topmost) 'Owned, non-topmost overlay'
     CheckStep 1 $new 'start'
+    $snapshot = $lookup.Locate('Patient.New')
+    $new.Enabled = $false
+    Check ($snapshot.IsAvailable -and !$lookup.Locate('Patient.New').IsAvailable -and !$guide.IsVisible) 'Disabling the target hides guidance without mutating the previous snapshot'
+    $new.Enabled = $true
+    $new.Visible = $false
+    Check ($lookup.Locate('Patient.New').UnavailableReason -eq 'Hidden' -and !$guide.IsVisible) 'Hidden target suspends guidance'
+    $new.Visible = $true
+    Check ($guide.IsVisible -and $guide.FindName('Progress').Text -eq 'Step 1 of 3') 'Available target resumes the same step'
     $initial = [Windows.Controls.Canvas]::GetTop($card)
     Click $new
     Pump 95
@@ -115,6 +131,7 @@ try {
     $form.Location = [Drawing.Point]::new(40, 50)
     $form.Size = $form.MinimumSize
     CheckStep 3 $save 'minimum'
+    Check ($lookup.Locate('Patient.Save').ScreenBounds -eq $form.RectangleToScreen($save.Bounds)) 'Snapshot uses live outer bounds in screen pixels'
     $form.WindowState = 'Maximized'
     CheckStep 3 $save
     $form.WindowState = 'Minimized'
@@ -151,7 +168,22 @@ try {
     Click $start
     Check (!$box.Text -and !$save.Enabled -and $guide.FindName('Progress').Text -eq 'Step 1 of 3') 'Restart interrupts motion and resets the draft'
     Click $new
+    # Force the next ShowStep to use a closed WPF window during synchronous validation.
+    $box.Text = 'Jane'
+    $guide.Close()
+    $save.PerformClick()
+    Check (!$end.Enabled -and !$guideField.GetValue($coordinator)) 'Renderer failure detaches guidance and discards the broken window'
+    Check ($status.Text -like 'Simulated save*' -and !$save.Enabled) 'Save finishes normally despite a rendering exception'
+    Click $start
+    $guide = $guideField.GetValue($coordinator)
+    $hwnd = [Windows.Interop.WindowInteropHelper]::new($guide).Handle
+    Check ($guide.IsVisible -and $end.Enabled) 'Restart creates a working overlay after failure'
+    Click $new
     $form.Close()
     Pump 50
     Check (![OverlayProbe]::IsWindow($hwnd)) 'Host close destroys overlay'
-} finally { $form.Dispose() }
+    Check (!$lookup.Locate('Patient.New').IsAvailable -and !$guideField.GetValue($coordinator)) 'Closing releases bindings and the overlay reference'
+} finally {
+    $coordinator.Dispose()
+    $form.Dispose()
+}

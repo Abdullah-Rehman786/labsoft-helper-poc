@@ -7,12 +7,15 @@ Imports Forms = System.Windows.Forms
 
 Partial Friend Class GuideView
     Private ReadOnly host As Forms.Form
-    Private ReadOnly windowSource As HwndSource
-    Private target As Forms.Control
+    Private windowSource As HwndSource
 
     Public Sub New(ownerForm As Forms.Form)
         InitializeComponent()
         host = ownerForm
+    End Sub
+
+    ' Allocate the native window only after the coordinator can close it on failure.
+    Private Sub InitializeWindow()
         Dim interop As New WindowInteropHelper(Me) With {.Owner = host.Handle}
         Dim hwnd = interop.EnsureHandle()
         windowSource = HwndSource.FromHwnd(hwnd)
@@ -25,9 +28,8 @@ Partial Friend Class GuideView
         End If
     End Sub
 
-    Public Sub ShowStep(nextTarget As Forms.Control, message As String, number As Integer, total As Integer)
-        Dim animate = IsVisible AndAlso target IsNot Nothing
-        target = nextTarget
+    Public Sub ShowStep(target As TargetSnapshot, message As String, number As Integer, total As Integer)
+        If windowSource Is Nothing Then InitializeWindow()
         Progress.Text = $"Step {number} of {total}"
         Instruction.Text = message
         Segments.Children.Clear()
@@ -37,18 +39,19 @@ Partial Friend Class GuideView
                 .Background = Progress.Foreground, .Opacity = If(i <= number, 1.0, 0.35)
             })
         Next
-        Reposition(animate)
+        ' Opening the draft disables New just before the next step arrives.
+        ' Keep its last position for the slide even if it was briefly hidden.
+        Reposition(target, animate:=Not Double.IsNaN(Canvas.GetTop(Callout)))
     End Sub
 
-    Public Sub Reposition(Optional animate As Boolean = False)
-        If target Is Nothing Then Return
-        If Not host.Visible OrElse host.WindowState = Forms.FormWindowState.Minimized Then
+    Public Sub Reposition(target As TargetSnapshot, Optional animate As Boolean = False)
+        If Not target.IsAvailable OrElse Not host.Visible OrElse host.WindowState = Forms.FormWindowState.Minimized Then
             Hide()
             Return
         End If
 
-        ' Window coordinates are WPF DIPs. The Viewbox scales the canvas inside
-        ' the window so the direct children of the form can use their live Bounds.
+        ' Window coordinates are WPF DIPs. The Viewbox keeps the canvas in
+        ' client pixels, relative to the host's screen origin.
         Dim client = host.RectangleToScreen(host.ClientRectangle)
         Dim fromDevice = windowSource.CompositionTarget.TransformFromDevice
         Dim origin = fromDevice.Transform(New Point(client.X, client.Y))
@@ -59,7 +62,8 @@ Partial Friend Class GuideView
         Surface.Width = client.Width
         Surface.Height = client.Height
 
-        Dim bounds = target.Bounds
+        Dim bounds = target.ScreenBounds
+        bounds.Offset(-client.X, -client.Y)
         Canvas.SetLeft(Highlight, bounds.Left - 4)
         Canvas.SetTop(Highlight, bounds.Top - 4)
         Highlight.Width = bounds.Width + 8
@@ -84,8 +88,8 @@ Partial Friend Class GuideView
     End Sub
 
     Public Sub Dismiss()
-        target = Nothing
         Callout.BeginAnimation(Canvas.TopProperty, Nothing)
+        Callout.ClearValue(Canvas.TopProperty)
         Hide()
     End Sub
 

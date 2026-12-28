@@ -2,25 +2,13 @@ Imports System.Drawing
 Imports System.Windows.Forms
 
 Public Class RegistrationForm
-    Private ReadOnly tutorial As New TutorialRunner()
-    Private ReadOnly targets As Dictionary(Of String, Control)
-    Private guide As GuideView
-
     ' Only one draft can be open. Its value lives in the text box until reset.
     Private draftOpen As Boolean
-    Private Event RegistrationChanged(outcome As RegistrationOutcome)
+    Friend Event RegistrationChanged(outcome As RegistrationOutcome)
 
     Public Sub New()
         InitializeComponent()
         MinimumSize = SizeFromClientSize(New Size(756, 480))
-
-        targets = New Dictionary(Of String, Control) From {
-            {"Patient.New", newButton},
-            {"Patient.FirstName", firstName},
-            {"Patient.Save", saveButton}
-        }
-        AddHandler tutorial.StepChanged, AddressOf ShowInstruction
-        AddHandler tutorial.Completed, AddressOf CompleteTutorial
     End Sub
 
     Protected Overrides Sub OnLayout(e As LayoutEventArgs)
@@ -31,16 +19,11 @@ Public Class RegistrationForm
         newButton.Width = CInt(status.Width * 0.44)
         firstName.Width = newButton.Width
         saveButton.Width = newButton.Width
-        guide?.Reposition()
     End Sub
 
-    Private Sub HostBoundsChanged(sender As Object, e As EventArgs) Handles Me.LocationChanged, Me.Resize, Me.VisibleChanged, Me.DpiChanged
-        guide?.Reposition()
-    End Sub
-
-    Private Sub CloseGuide(sender As Object, e As EventArgs) Handles Me.FormClosed, Me.Disposed
-        guide?.Close()
-        guide = Nothing
+    Friend Sub ResetDraft()
+        SetDraftOpen(False)
+        firstName.Clear()
     End Sub
 
     Private Sub SetDraftOpen(isOpen As Boolean)
@@ -100,40 +83,16 @@ Public Class RegistrationForm
         RaiseEvent RegistrationChanged(RegistrationOutcome.PatientSavedSuccessfully)
     End Sub
 
-    Private Sub ShowStatus(message As String, Optional isError As Boolean = False)
+    Friend Sub ShowStatus(message As String, Optional isError As Boolean = False)
         status.Text = message
         status.ForeColor = If(isError, Color.DarkRed, ForeColor)
         status.BackColor = If(isError, Color.MistyRose, Color.FromArgb(235, 245, 247))
     End Sub
-
-    Private Sub StartTutorial(sender As Object, e As EventArgs) Handles startButton.Click
-        StopGuidance()
-        SetDraftOpen(False)
-        firstName.Clear()
-        ShowStatus("Tutorial in progress. You can end it at any time.")
-        endButton.Enabled = True
-        AddHandler RegistrationChanged, AddressOf tutorial.Observe
-        tutorial.Start()
-    End Sub
-
-    Private Sub ShowInstruction(target As String, instruction As String, number As Integer, total As Integer)
-        If guide Is Nothing Then guide = New GuideView(Me)
-        guide.ShowStep(targets(target), instruction, number, total)
-    End Sub
-
-    Private Sub StopGuidance()
-        RemoveHandler RegistrationChanged, AddressOf tutorial.Observe
-        guide?.Dismiss()
-        endButton.Enabled = False
-    End Sub
-
-    Private Sub EndTutorial(sender As Object, e As EventArgs) Handles endButton.Click
-        StopGuidance()
-        ShowStatus("Tutorial ended. You can continue practicing on your own.")
-    End Sub
-
-    Private Sub CompleteTutorial()
-        StopGuidance()
-        ShowStatus("Tutorial complete. No record was stored.")
-    End Sub
 End Class
+
+Friend Enum RegistrationOutcome
+    DraftOpened
+    FirstNameAccepted
+    FirstNameInvalid
+    PatientSavedSuccessfully
+End Enum
