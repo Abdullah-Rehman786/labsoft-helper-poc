@@ -1,10 +1,3 @@
-Friend Enum RegistrationOutcome
-    DraftOpened
-    FirstNameAccepted
-    FirstNameInvalid
-    PatientSavedSuccessfully
-End Enum
-
 Friend Class TutorialRunner
     Private Shared ReadOnly Steps As (Target As String, Instruction As String, AdvanceOn As RegistrationOutcome)() = {
         ("Patient.New", "Select New Patient to begin.", RegistrationOutcome.DraftOpened),
